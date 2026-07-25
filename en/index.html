@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLaDOS &amp; Aperture — Language Reference</title>
+<meta name="description" content="Complete reference for GLaDOS: a from-scratch LISP interpreter (Part 1) and Aperture, its custom compiled language (Part 2), written in Haskell for Epitech B-FUN-500.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="#top">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="g1" cx="50%" cy="40%" r="70%"><stop offset="0%" stop-color="#8C2F3F"/><stop offset="60%" stop-color="#5C1B26"/><stop offset="100%" stop-color="#280B10"/></radialGradient></defs><text x="12" y="13.2" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="14" fill="url(#g1)">Ap</text></svg>
+    GLaDOS <span class="sub">/ Aperture language reference</span>
+  </a>
+  <div class="top-actions">
+    <span class="lang-switch">
+      <a href="../en/" aria-current="true">EN</a>
+      <a href="../fr/">FR</a>
+    </span>
+    <a href="https://github.com/Knight-coder-19/glados-docs" target="_blank" rel="noopener">Source</a>
+  </div>
+</div>
+<div class="shell">
+  <aside class="sidebar">
+    <nav aria-label="Table of contents">
+      <ol>
+        <li><a class="navlink" href="#overview">Overview</a></li>
+        <li><a class="navlink" href="#quickstart">Quick start</a></li>
+        <li><a class="navlink" href="#part1">Part 1 — the LISP core</a>
+          <ul class="sub-nav">
+            <li><a href="#p1-syntax">Syntax</a></li>
+            <li><a href="#p1-bindings">Bindings &amp; functions</a></li>
+            <li><a href="#p1-builtins">Builtins</a></li>
+            <li><a href="#p1-errors">Error handling</a></li>
+          </ul>
+        </li>
+        <li><a class="navlink" href="#part2">Part 2 — Aperture grammar</a>
+          <ul class="sub-nav">
+            <li><a href="#p2-statements">Statements</a></li>
+            <li><a href="#p2-expressions">Expressions &amp; precedence</a></li>
+            <li><a href="#p2-sugar">Syntactic sugar</a></li>
+          </ul>
+        </li>
+        <li><a class="navlink" href="#types">Data types</a>
+          <ul class="sub-nav">
+            <li><a href="#t-int">Integers</a></li>
+            <li><a href="#t-float">Floats</a></li>
+            <li><a href="#t-bool">Booleans</a></li>
+            <li><a href="#t-string">Strings</a></li>
+            <li><a href="#t-list">Lists</a></li>
+            <li><a href="#t-proc">Procedures</a></li>
+          </ul>
+        </li>
+        <li><a class="navlink" href="#closures">Chambers, closures &amp; higher-order calls</a></li>
+        <li><a class="navlink" href="#operators">User-defined operators</a></li>
+        <li><a class="navlink" href="#macros">Macros</a></li>
+        <li><a class="navlink" href="#vm">Compiler &amp; bytecode VM</a>
+          <ul class="sub-nav">
+            <li><a href="#vm-pipeline">Pipeline</a></li>
+            <li><a href="#vm-instructions">Instruction set</a></li>
+            <li><a href="#vm-tco">Tail calls</a></li>
+            <li><a href="#vm-cli">CLI modes</a></li>
+          </ul>
+        </li>
+        <li><a class="navlink" href="#benchmarks">Benchmarks</a></li>
+        <li><a class="navlink" href="#testing">Testing &amp; coverage</a></li>
+        <li><a class="navlink" href="#limitations">Limitations</a></li>
+        <li><a class="navlink" href="#features">Feature checklist</a></li>
+      </ol>
+    </nav>
+  </aside>
+  <main id="top">
+
+    <header class="hero" id="overview">
+      <p class="eyebrow">Epitech B-FUN-500 — Advanced Functional Programming</p>
+      <h1>GLaDOS &amp; Aperture</h1>
+      <p class="lede">A programming language built from scratch in Haskell, in two parts: a minimal
+        <strong>LISP interpreter</strong> (Part 1) and <strong>Aperture</strong>, a custom compiled
+        language with its own grammar, a bytecode VM, closures, macros, and tail-call optimization
+        (Part 2). This page documents both, completely — every construct, every type, every
+        instruction — with runnable examples for each.</p>
+      <div class="badges">
+        <span class="badge">Haskell, no parsing library</span>
+        <span class="badge">108 HUnit tests</span>
+        <span class="badge">bytecode VM</span>
+        <span class="badge">TCO verified to 2,000,000 frames</span>
+        <span class="badge">4/6 bonus tracks</span>
+      </div>
+    </header>
+
+    <section id="quickstart">
+      <h2>Quick start</h2>
+      <p>Everything below assumes you're standing in the project root and have built <code>glados</code>
+        with <code>make</code>. There is no interactive REPL by design — every mode reads a complete
+        program from standard input, evaluates it, and exits.</p>
+<pre><code>make                              <span class="mono"># builds ./glados</span>
+./glados &lt; program.ap            <span class="mono"># Aperture (Part 2): compile + run — the default</span>
+./glados --legacy-lisp &lt; a.scm   <span class="mono"># Part 1: the plain S-Expression interpreter</span>
+./glados --disassemble &lt; a.ap    <span class="mono"># print bytecode instead of running it</span>
+./glados --compile-only out.bin &lt; a.ap   <span class="mono"># compile to a binary bytecode file</span>
+./glados --run-bytecode out.bin          <span class="mono"># load and run that file directly</span></code></pre>
+      <p>A malformed program or a runtime error never crashes the process: both modes print
+        <code>*** ERROR : &lt;message&gt;.</code> to standard error and exit with status <code>84</code>,
+        stopping immediately — no further code runs after the first error.</p>
+    </section>
+
+    <section id="part1">
+      <h2>Part 1 — the LISP core</h2>
+      <p>Part 1 is a minimal, Scheme-like interpreter over classic <strong>S-Expressions</strong>:
+        parenthesized lists where the first element is the thing being applied. It exists
+        independently of Aperture — <code>--legacy-lisp</code> always stays available — and everything
+        in it is evaluated by directly walking the parsed syntax tree, with no compilation step.</p>
+
+      <h3 id="p1-syntax">Syntax</h3>
+      <div class="table-wrap"><table>
+        <tr><th>Form</th><th>Example</th><th>Meaning</th></tr>
+        <tr><td>Integer atom</td><td><code>42</code>, <code>-7</code></td><td>a signed, base-10 <code>Int64</code></td></tr>
+        <tr><td>Symbol atom</td><td><code>foo</code>, <code>eq?</code>, <code>+</code></td><td>anything that isn't a number — including operators, which are ordinary symbols</td></tr>
+        <tr><td>List</td><td><code>(1 2 3)</code>, <code>()</code></td><td>zero or more sub-expressions between parentheses</td></tr>
+      </table></div>
+      <p>A list that doesn't start with a special-form keyword (<code>if</code>, <code>define</code>,
+        <code>lambda</code>) is a <strong>function call</strong>: the first element is the callee, the
+        rest are arguments.</p>
+<pre><code>(+ (* 2 3) (div 10 2))   <span class="mono">; =&gt; 11</span></code></pre>
+
+      <h3 id="p1-bindings">Bindings, functions, and conditionals</h3>
+      <p><code>define</code> binds a symbol to a value. It has a lambda sugar form for named
+        functions, and named functions can call themselves — recursion is a first-class requirement,
+        not an accident:</p>
+<pre><code>(define foo 21)
+(* foo 2)                       <span class="mono">; =&gt; 42</span>
+
+(define (fact x)                <span class="mono">; sugar for (define fact (lambda (x) ...))</span>
+  (if (eq? x 1)
+      1
+      (* x (fact (- x 1)))))
+(fact 10)                       <span class="mono">; =&gt; 3628800</span></code></pre>
+      <p><code>if</code> takes exactly three sub-expressions — condition, then-branch, else-branch —
+        both branches can be arbitrarily complex, and only <code>#f</code> is falsy (<code>0</code>
+        takes the "then" branch, matching every worked example in the subject).</p>
+
+      <h3 id="p1-builtins">Builtins</h3>
+      <p>Seven hardcoded primitives, each an ordinary symbol bound to a function — "even if
+        represented by a single special character, they behave like any user-defined function," per
+        the subject, and <code>Evaluator</code> genuinely doesn't special-case them.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Symbol</th><th>Arity</th><th>Behavior</th></tr>
+        <tr><td><code>eq?</code></td><td>2</td><td>structural equality → boolean</td></tr>
+        <tr><td><code>&lt;</code></td><td>2</td><td>strictly-less-than → boolean</td></tr>
+        <tr><td><code>+</code> <code>-</code> <code>*</code></td><td>2</td><td>integer arithmetic</td></tr>
+        <tr><td><code>div</code></td><td>2</td><td>integer division</td></tr>
+        <tr><td><code>mod</code></td><td>2</td><td>modulo</td></tr>
+      </table></div>
+
+      <h3 id="p1-errors">Error handling</h3>
+      <p>Referencing an unbound symbol, calling a non-procedure, or a wrong arity all produce the
+        same shape of message and the same exit code:</p>
+<pre><code>$ echo '(* foo 2)' | ./glados --legacy-lisp
+*** ERROR : variable foo is not bound.
+$ echo $?
+84</code></pre>
+      <p><code>cond</code> is explicitly optional in the subject and is not implemented — it's the
+        one deliberate gap in an otherwise complete Part 1.</p>
+    </section>
+
+    <section id="part2">
+      <h2>Part 2 — Aperture grammar</h2>
+      <p><strong>Aperture</strong> is a from-scratch grammar and compiler, named after the fictional
+        company GLaDOS belongs to — a handful of keywords borrow that vocabulary
+        (<code>chamber</code> for a function, a nod to Aperture's test chambers; <code>subject</code>
+        for a binding; <code>yield</code> for an explicit return) while everything else stays plain.
+        It compiles to bytecode and runs on a stack-based VM (see <a href="#vm">§ Compiler &amp; VM</a>)
+        rather than being walked directly like Part 1.</p>
+
+      <h3 id="p2-statements">Statements</h3>
+      <div class="table-wrap"><table>
+        <tr><th>Statement</th><th>Form</th><th>Meaning</th></tr>
+        <tr><td>New binding</td><td><code>subject x = expr;</code></td><td>introduces <code>x</code> in the current scope</td></tr>
+        <tr><td>Mutation</td><td><code>x &lt;- expr;</code></td><td>requires <code>x</code> to already exist; never introduces a new name</td></tr>
+        <tr><td>Conditional</td><td><code>if (cond) { ... } else { ... }</code></td><td><code>else</code> is optional</td></tr>
+        <tr><td>Loop</td><td><code>while (cond) { ... }</code></td><td>the imperative-constructs bonus track</td></tr>
+        <tr><td>Return</td><td><code>yield expr;</code></td><td>ends the current chamber with a value</td></tr>
+        <tr><td>Bare expression</td><td><code>expr;</code></td><td>evaluated, result discarded</td></tr>
+      </table></div>
+      <p><code>subject</code> and <code>&lt;-</code> are kept textually distinct on purpose: the
+        subject explicitly warns against imitating C's "assignment as an expression" uncritically, so
+        <code>x &lt;- 5;</code> is a statement and can never appear nested inside a larger expression.</p>
+
+      <h3 id="p2-expressions">Expressions and operator precedence</h3>
+      <p>Infix expressions are parsed by <strong>precedence climbing</strong> (a Pratt-parsing
+        variant): one recursive function consults a single table of
+        <code>symbol → (precedence, associativity)</code>. Builtin and user-declared operators live
+        in the exact same table — see <a href="#operators">§ User-defined operators</a>.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Precedence</th><th>Operators</th><th>Assoc.</th></tr>
+        <tr><td>1 (loosest)</td><td><code>or</code></td><td>left</td></tr>
+        <tr><td>2</td><td><code>and</code></td><td>left</td></tr>
+        <tr><td>3</td><td><code>==</code> <code>!=</code></td><td>left</td></tr>
+        <tr><td>4</td><td><code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code></td><td>left</td></tr>
+        <tr><td>5</td><td><code>+</code> <code>-</code></td><td>left</td></tr>
+        <tr><td>6 (tightest)</td><td><code>*</code> <code>/</code> <code>mod</code></td><td>left</td></tr>
+        <tr><td>—</td><td>unary <code>-</code>, <code>not</code></td><td>tighter than any binary op</td></tr>
+      </table></div>
+
+      <h3 id="p2-sugar">Syntactic sugar</h3>
+      <p><code>chamber name(params) { body }</code> desugars to
+        <code>subject name = chamber(params) { body };</code> — two spellings, the identical AST
+        node. This mirrors exactly how Part 1's <code>(define (f x) body)</code> relates to
+        <code>(define f (lambda (x) body))</code>:</p>
+<pre><code>chamber square(x) { yield x * x; }
+subject squareToo = chamber(x) { yield x * x; };
+yield square(7) == squareToo(7);   <span class="mono">// true</span></code></pre>
+    </section>
+
+    <section id="types">
+      <h2>Data types</h2>
+      <p>Part 1 has exactly three kinds of runtime value: 64-bit integers, booleans, and procedures.
+        Aperture (Part 2) adds floats, strings, and lists on top of that — the subject's "more data
+        types" bonus track. Every constructor below is exactly what's declared in the interpreter's
+        own source (<code>Types.hs</code> for Part 1, <code>V2/Value2.hs</code> for Part 2), and every
+        example was actually run through <code>glados</code>, not guessed.</p>
+
+      <div class="type-card" id="t-int">
+        <h4><span class="type-name">IntVal</span> / <span class="type-name">VInt</span> <span class="type-part">Part 1 &amp; 2</span></h4>
+        <dl class="type-grid">
+          <dt>Purpose</dt><dd>whole-number arithmetic — the only numeric type in Part 1, and the default numeric type in Aperture whenever a literal has no decimal point.</dd>
+          <dt>Underlying storage</dt><dd><code>Data.Int.Int64</code> — a genuine fixed-width 64-bit signed integer, not Haskell's arbitrary-precision <code>Integer</code>. This is a deliberate, literal reading of the subject's "your language must support 64-bit integers."</dd>
+          <dt>Range</dt><dd>−9,223,372,036,854,775,808 to 9,223,372,036,854,775,807 (−2⁶³ to 2⁶³−1).</dd>
+          <dt>Overflow behavior</dt><dd>wraps silently (two's-complement), it does not raise an error. No worked example in the subject approaches this boundary, so a wraparound check was judged not worth the complexity it would add.</dd>
+        </dl>
+        <pre><code>$ echo 'subject r = 9223372036854775807 + 1; yield r;' | ./glados
+-9223372036854775808</code></pre>
+      </div>
+
+      <div class="type-card" id="t-float">
+        <h4><span class="type-name">VFloat</span> <span class="type-part">Part 2 only</span></h4>
+        <dl class="type-grid">
+          <dt>Purpose</dt><dd>fractional/real-number arithmetic — one of the "more data types" bonus items, entirely absent from Part 1.</dd>
+          <dt>Underlying storage</dt><dd><code>Double</code> — IEEE-754 double precision, the same 64-bit float representation used by almost every mainstream language.</dd>
+          <dt>Range &amp; precision</dt><dd>roughly ±4.9×10⁻³²⁴ to ±1.8×10³⁰⁸, about 15–17 significant decimal digits.</dd>
+          <dt>How it works</dt><dd>a literal with a decimal point (<code>3.5</code>) lexes as a float directly. <code>/</code> <em>always</em> produces a float, even dividing two integers — there is no separate integer-division operator in Aperture (unlike Part 1's <code>div</code>).</dd>
+        </dl>
+        <pre><code>$ echo 'subject r = 1 / 3; yield r;' | ./glados
+0.3333333333333333</code></pre>
+      </div>
+
+      <div class="type-card" id="t-bool">
+        <h4><span class="type-name">BoolVal</span> / <span class="type-name">VBool</span> <span class="type-part">Part 1 &amp; 2</span></h4>
+        <dl class="type-grid">
+          <dt>Purpose</dt><dd>the result of every comparison and boolean operator, and the condition type for <code>if</code>/<code>while</code>.</dd>
+          <dt>Underlying storage</dt><dd>Haskell's native <code>Bool</code> — exactly two inhabitants.</dd>
+          <dt>Surface syntax</dt><dd>Part 1 uses the symbols <code>#t</code>/<code>#f</code> (they are ordinary symbols the evaluator happens to recognize, not a distinct lexical category — matching the subject's own framing); Aperture uses the keywords <code>true</code>/<code>false</code>.</dd>
+          <dt>Truthiness</dt><dd>in Part 1, only <code>#f</code> is falsy — <code>0</code> takes the "then" branch of an <code>if</code>. Aperture's <code>if</code>/<code>while</code> require a genuine boolean, there is no implicit truthiness coercion for other types.</dd>
+        </dl>
+<pre><code>subject ok = 5 &gt; 3 and not false;
+yield ok;   <span class="mono">// true</span></code></pre>
+      </div>
+
+      <div class="type-card" id="t-string">
+        <h4><span class="type-name">VStr</span> <span class="type-part">Part 2 only</span></h4>
+        <dl class="type-grid">
+          <dt>Purpose</dt><dd>text data — the subject's other "more data types" option ("strings, as lists of Char or with a custom set of builtins"). Aperture takes the second option.</dd>
+          <dt>Underlying storage</dt><dd>a plain Haskell <code>String</code> (<code>[Char]</code>), wrapped in the <code>VStr</code> constructor — immutable, like every Aperture value.</dd>
+          <dt>Capacity</dt><dd>bounded only by available memory; each character is a full Unicode code point.</dd>
+          <dt>How it works</dt><dd><code>"..."</code> literals support <code>\n</code>, <code>\"</code>, <code>\\</code> escapes (no others). <code>+</code> concatenates two strings directly (the same operator used for addition — <code>numeric</code> dispatches on the operand types); <code>len(s)</code> returns the character count; <code>s[i]</code> indexes a single character back out <em>as a one-character string</em> — there is no separate character type.</dd>
+        </dl>
+<pre><code>subject s = "bon" + "jour";
+yield s[0] + s[len(s) - 1];   <span class="mono">// "br"</span></code></pre>
+      </div>
+
+      <div class="type-card" id="t-list">
+        <h4><span class="type-name">VList</span> <span class="type-part">Part 2 only</span></h4>
+        <dl class="type-grid">
+          <dt>Purpose</dt><dd>ordered collections — the subject's suggested syntactic sugar (<code>[1,2,3]</code>) implemented literally.</dd>
+          <dt>Underlying storage</dt><dd>a plain Haskell list <code>[Value2]</code> — meaning a list can freely mix ints, strings, bools, other lists, even closures in the same list, since every element is just a <code>Value2</code>.</dd>
+          <dt>Capacity</dt><dd>bounded only by memory; indexing (<code>lst[i]</code>) and <code>len</code>/<code>tail</code> are O(n) — see <a href="#limitations">§ Limitations</a>.</dd>
+          <dt>How it works</dt><dd><code>head</code>/<code>tail</code>/<code>cons</code>/<code>len</code> are the four list builtins; <code>[1,2,3]</code> is literal syntax; <code>lst[i]</code> indexes.</dd>
+        </dl>
+<pre><code>$ echo 'subject r = [1, "deux", true, 3.5]; yield r;' | ./glados
+[1, deux, true, 3.5]</code></pre>
+        <p style="margin-bottom:0">(genuinely heterogeneous, run above verbatim — not a simplification for this page.)</p>
+      </div>
+
+      <div class="type-card" id="t-proc">
+        <h4><span class="type-name">Closure</span> / <span class="type-name">VClosure</span>, <span class="type-name">Builtin</span> / <span class="type-name">VBuiltin</span> <span class="type-part">Part 1 &amp; 2</span></h4>
+        <dl class="type-grid">
+          <dt>Purpose</dt><dd>the procedure type the subject requires ("as a consequence of being a functional language") — functions are values that can be passed around, returned, and stored.</dd>
+          <dt>Part 1 storage</dt><dd><code>Closure [String] SExpr Environment</code> (params, body, captured environment) or <code>Builtin String (...)</code> for the seven primitives — both go through the exact same <code>apply</code> path.</dd>
+          <dt>Part 2 storage</dt><dd><code>VClosure Int [String] (Map String Value2)</code> — a chunk id (which bytecode to run), its parameter names, and a snapshot of captured free variables; <code>VBuiltin String</code> names one of the six Aperture builtins.</dd>
+          <dt>Capture semantics</dt><dd>Aperture closures capture free variables <strong>by value, once</strong>, at creation time — not a live reference to the enclosing scope. See <a href="#closures">§ Chambers &amp; closures</a>.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section id="closures">
+      <h2>Chambers, closures &amp; higher-order calls</h2>
+      <p>A <code>chamber(...) { ... }</code> expression (no name) is a closure literal. It captures
+        whichever free variables it actually uses, by copying their <em>current</em> value at the
+        moment the closure is built:</p>
+<pre><code>chamber makeAdder(x) {
+    subject adder = chamber(y) { yield x + y; };
+    yield adder;
+}
+subject add5  = makeAdder(5);
+subject add10 = makeAdder(10);
+yield add5(3) + add10(3);   <span class="mono">// 8 + 13 = 21 — each closure kept its own x</span></code></pre>
+      <p>Because capture is a one-time snapshot, mutating an outer variable with <code>&lt;-</code>
+        <em>after</em> a closure was created from it is not visible inside that closure, and the
+        closure cannot mutate the enclosing scope back — there are no shared mutable upvalues.</p>
+      <p>Chambers are also genuinely first-class: passing one as an argument and calling it back
+        through a parameter name works, because the VM falls back to resolving an unrecognized call
+        target as a local/global variable before giving up:</p>
+<pre><code>chamber double(x) { yield x * 2; }
+chamber applyTwice(op, v) { yield op(op(v)); }
+yield applyTwice(double, 3);   <span class="mono">// 12</span></code></pre>
+    </section>
+
+    <section id="operators">
+      <h2>User-defined operators</h2>
+      <p>Declaring an operator inserts it into the <em>same</em> precedence table the builtin
+        operators live in — not a bolted-on special case. At the bytecode level, a user operator
+        compiles to exactly the same instruction a two-argument chamber call would.</p>
+<pre><code>operator ^^ precedence 7 (a, b) {
+    yield a * b + 1;
+}
+subject r = 2 + 3 ^^ 4;
+yield r;   <span class="mono">// ^^ (precedence 7) binds tighter than + (precedence 5):
+              // 2 + (3^^4) = 2 + (3*4+1) = 15</span></code></pre>
+      <p>Any integer precedence is accepted, including values above, below, or between the
+        defaults. One current constraint: user operators are always left-associative — there is no
+        surface syntax to request right-associativity, even though the underlying table supports it
+        internally.</p>
+    </section>
+
+    <section id="macros">
+      <h2>Macros</h2>
+      <p>The subject's own metaprogramming example is "LISP macros" — Aperture's
+        <code>macro name(params) { expr }</code> does exactly that: parameters are bound to the
+        <em>unevaluated</em> argument expressions and substituted directly into the body's AST,
+        non-hygienically, before compilation ever sees them. Expansion is transitive — a macro that
+        calls another macro keeps expanding until no macro calls remain.</p>
+<pre><code>macro double(x) { x + x }
+subject r = double(21);
+yield r;   <span class="mono">// expands to 21 + 21 = 42, at compile time</span></code></pre>
+      <p>Because it's non-hygienic, a macro that introduces a name matching something in the
+        caller's scope can shadow it unexpectedly — the one sharp edge of this feature, documented
+        rather than silently risked (see <a href="#limitations">§ Limitations</a>).</p>
+    </section>
+
+    <section id="vm">
+      <h2>Compiler &amp; bytecode VM</h2>
+      <p id="vm-pipeline">Aperture source goes through five independent stages:</p>
+<pre><code>stdin --&gt; tokenize --&gt; parse --&gt; expandMacros --&gt; compile --&gt; Program2 (bytecode) --&gt; VM --&gt; stdout</code></pre>
+      <p>Macro expansion happens on the AST, strictly before compilation. Compilation itself does
+        two passes: first it registers every named chamber/operator so mutual recursion needs no
+        forward-declaration trick, then it compiles each body into a flat array of instructions —
+        executed by array index, not by re-walking any tree.</p>
+
+      <h3 id="vm-instructions">Instruction set</h3>
+      <div class="table-wrap"><table>
+        <tr><th>Instruction</th><th>Effect</th></tr>
+        <tr><td><code>IPushInt</code>/<code>IPushFloat</code>/<code>IPushBool</code>/<code>IPushStr</code></td><td>push a literal</td></tr>
+        <tr><td><code>IMakeList n</code></td><td>pop <code>n</code> values, push a list</td></tr>
+        <tr><td><code>ILoad name</code></td><td>resolve <code>name</code>: locals → globals → known chamber/operator → builtin</td></tr>
+        <tr><td><code>IStoreNew</code> / <code>IStoreExisting</code></td><td><code>subject</code> vs. <code>&lt;-</code></td></tr>
+        <tr><td><code>IMakeClosure</code></td><td>build a closure, capturing named locals by value</td></tr>
+        <tr><td><code>ICallNamed</code> / <code>ICallValue</code></td><td>ordinary call — pushes a new frame</td></tr>
+        <tr><td><code>ITailCallNamed</code> / <code>ITailCallValue</code></td><td>tail call — <strong>replaces</strong> the current frame</td></tr>
+        <tr><td><code>IJump</code> / <code>IJumpIfFalse</code></td><td>relative jump, for <code>if</code>/<code>while</code></td></tr>
+        <tr><td><code>IPop</code> / <code>IReturn</code></td><td>discard top-of-stack / return to caller</td></tr>
+        <tr><td><code>IBinOp</code> / <code>IUnaryOp</code></td><td>apply a builtin operator</td></tr>
+        <tr><td><code>IIndex</code></td><td>index a list or string</td></tr>
+      </table></div>
+
+      <h3 id="vm-tco">Tail-call optimization</h3>
+      <p>When a <code>yield</code>'s entire expression is a bare call — nothing wrapped around it —
+        the compiler emits a tail-call instruction instead of an ordinary one. The VM's handler for
+        it <strong>replaces</strong> the current call frame rather than pushing a new one underneath
+        it, so a self-recursive tail loop runs in O(1) VM frames, independent of recursion depth —
+        this holds even for a call through a dynamically-produced closure, not just a statically
+        named chamber. Verified empirically to a depth of 2,000,000 at flat memory
+        (<a href="#benchmarks">§ Benchmarks</a>).</p>
+<pre><code>chamber loop(n, acc) {
+    if (n == 0) { yield acc; }
+    else        { yield loop(n - 1, acc + 1); }   <span class="mono">// tail position: bare call</span>
+}
+yield loop(1000000, 0);   <span class="mono">// 1000000, flat ~12 MB regardless of the count</span></code></pre>
+
+      <h3 id="vm-cli">CLI modes</h3>
+      <p>The same bytecode can be inspected, saved, and reloaded independently of running it:</p>
+<pre><code>./glados --disassemble &lt; prog.ap        <span class="mono"># human-readable instruction dump</span>
+./glados --compile-only out.bin &lt; prog.ap  <span class="mono"># serialize via Data.Binary, don't run</span>
+./glados --run-bytecode out.bin            <span class="mono"># load + execute, no re-parsing at all</span></code></pre>
+    </section>
+
+    <section id="benchmarks">
+      <h2>Benchmarks</h2>
+      <p>Full methodology and every number in <a href="https://github.com/Knight-coder-19/glados-docs" target="_blank" rel="noopener">BENCHMARKS.md</a>
+        in the project repository. Headlines:</p>
+      <div class="table-wrap"><table>
+        <tr><th>Workload</th><th>Part 1 (AST walker)</th><th>Part 2 (bytecode VM)</th></tr>
+        <tr><td><code>fib(27)</code>, naive recursion — raw dispatch cost</td><td>0.44 s / 31 MB</td><td>0.28 s / 12 MB (~35% faster)</td></tr>
+        <tr><td>tail loop, depth 2,000,000</td><td>0.85 s / 11.6 MB</td><td>0.54 s / 12.2 MB — both flat, for different reasons (see doc)</td></tr>
+        <tr><td>non-tail recursion, depth 1,000,000</td><td>1.46 s / 432 MB</td><td>0.86 s / 261 MB (~40% faster, ~40% less memory)</td></tr>
+      </table></div>
+      <p>A real space leak was found this way, not guessed: an early version of the accumulator-style
+        tail loop used 175 MB instead of the expected flat ~12 MB, traced to lazy fields in the value
+        type building an unevaluated thunk chain — fixed by making the numeric constructors strict.
+        The bug never produced a wrong answer, only excess memory, which is exactly why measuring
+        rather than merely testing correctness caught it.</p>
+    </section>
+
+    <section id="testing">
+      <h2>Testing &amp; coverage</h2>
+      <p>108 HUnit cases across both parts (<code>make test</code>): unit specs per pipeline stage
+        (lexer, parser, macro expansion, ...) plus one integration spec per part that wires every
+        stage together, including all 14 worked examples from the subject PDF verified verbatim.
+        <code>make coverage</code> produces an HPC line-coverage report.</p>
+    </section>
+
+    <section id="limitations">
+      <h2>Limitations</h2>
+      <p>Documented deliberately, not discovered by surprise. The headline ones:</p>
+      <ul>
+        <li><strong>Macros are non-hygienic</strong> — a macro-introduced name can shadow a caller's variable.</li>
+        <li><strong>Closures capture by value</strong>, once — no shared mutable upvalues.</li>
+        <li><strong>No block scoping</strong> inside a chamber — <code>if</code>/<code>while</code> bodies share the enclosing flat scope.</li>
+        <li><strong>User operators are always left-associative.</strong></li>
+        <li><strong>List/string indexing is O(n)</strong>, not O(1) — plain Haskell lists underneath.</li>
+        <li><strong>No native code generation</strong> (LLVM or otherwise) — the bytecode VM was the chosen depth for the execution axis.</li>
+        <li><strong>No side effects or static type inference</strong> — two of the six bonus tracks, knowingly not attempted in favor of going deeper on the other four.</li>
+      </ul>
+    </section>
+
+    <section id="features">
+      <h2>Feature checklist</h2>
+      <p>Every requirement from the subject, mandatory and bonus, mapped to its implementation
+        status — reproduced here in short form; the full point-by-point version with file-level
+        proof for each line lives in
+        <a href="https://github.com/Knight-coder-19/glados-docs" target="_blank" rel="noopener">FEATURES.md</a>.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Track</th><th>Status</th></tr>
+        <tr><td>Part 0 — build, no parsing lib, tests, CI/CD</td><td><span class="status ok">Done</span></td></tr>
+        <tr><td>Part 1 — LISP core</td><td><span class="status ok">Done</span> (except optional <code>cond</code>)</td></tr>
+        <tr><td>Part 2 — custom grammar, BNF, syntactic sugar, user operators</td><td><span class="status ok">Done</span></td></tr>
+        <tr><td>Part 2 — bytecode VM, save/load as a separate program</td><td><span class="status ok">Done</span></td></tr>
+        <tr><td>Part 2 — native code generation (LLVM/own codegen)</td><td><span class="status no">Not attempted</span></td></tr>
+        <tr><td>Bonus — more data types (floats, lists, strings)</td><td><span class="status ok">Done</span> (no symbols-as-data, no tuples/hashmaps)</td></tr>
+        <tr><td>Bonus — imperative constructs</td><td><span class="status ok">Done</span></td></tr>
+        <tr><td>Bonus — metaprogramming (macros)</td><td><span class="status ok">Done</span></td></tr>
+        <tr><td>Bonus — optimisation (TCO + benchmarks)</td><td><span class="status ok">Done</span></td></tr>
+        <tr><td>Bonus — side effects</td><td><span class="status no">Not attempted</span></td></tr>
+        <tr><td>Bonus — type inference</td><td><span class="status no">Not attempted</span></td></tr>
+      </table></div>
+    </section>
+
+  </main>
+</div>
+<footer>
+  <p>GLaDOS — Epitech B-FUN-500, Advanced Functional Programming. Source, tests, benchmarks, and
+    the full French/English PDF documentation set live in the project repository.</p>
+</footer>
+</body>
+</html>
